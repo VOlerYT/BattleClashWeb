@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Clash Battle: SLOW MOD</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root { --púrpura: #d06aff; --oro: #f1c40f; --azul: #2980b9; --rojo: #c0392b; --verde: #27ae60; --gris: #95a5a6; }
+        body { margin: 0; background: #000; color: white; font-family: 'Arial Black', sans-serif; overflow: hidden; position: fixed; width: 100%; height: 100%; user-select: none; }
+        
+        /* PANTALLAS */
+        #menu-inicio, #panel-social, #pantalla-final, #panel-ajustes, #pantalla-cofre, #menu-multiplayer, #modal-reto, #menu-deck { 
+            position: absolute; inset: 0; 
+            background: radial-gradient(circle, #2c3e50, #000); 
+            display: flex; flex-direction: column; align-items: center; justify-content: center; 
+            z-index: 100; text-align: center;
+        }
+        #panel-social, #pantalla-final, #panel-ajustes, #pantalla-cofre, #menu-multiplayer, #modal-reto, #menu-deck { display: none; }
+        #pantalla-final { background: rgba(0,0,0,0.85); z-index: 200; }
+        #pantalla-cofre { background: rgba(0,0,0,0.95); z-index: 250; }
+        #modal-reto { background: rgba(0,0,0,0.9); z-index: 300; }
+        #panel-ajustes { display: none; }
+        
+        /* HEADER RECURSOS */
+        .recursos-header {
+            position: absolute; top: 10px; right: 10px; display: flex; gap: 15px; font-size: 16px; z-index: 101;
+            text-shadow: 1px 1px 2px black; pointer-events: none;
+        }
+        .res-item { background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 15px; border: 1px solid #555; display:flex; align-items:center; gap:5px;}
+
+        /* ESTILOS MENU DECK */
+        .deck-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding: 20px; max-height: 70vh; overflow-y: auto; }
+        .deck-item { display: flex; flex-direction: column; align-items: center; background: rgba(255,255,255,0.1); padding: 10px; border-radius: 10px; }
+        .upgrade-btn { background: #27ae60; color: white; padding: 5px 10px; border: none; border-radius: 5px; margin-top: 5px; cursor: pointer; font-size: 12px; }
+
+        /* JUEGO UI */
+        #game-ui { display: none; width: 100vw; height: 100vh; position: relative; }
+        canvas { background: #4a7c44; display: block; touch-action: none; }
+        
+        #top-ui { position: absolute; top: 10px; width: 100%; display: flex; justify-content: space-between; padding: 0 15px; box-sizing: border-box; z-index: 60; pointer-events: none; }
+        #timer { font-size: 24px; background: rgba(0,0,0,0.6); padding: 5px 15px; border-radius: 15px; border: 2px solid #fff; pointer-events: auto; }
+        
+        #next-card-container { 
+            position: absolute; top: 60px; left: 15px; width: 50px; height: 65px; 
+            background: rgba(0,0,0,0.8); border: 3px solid var(--oro); border-radius: 8px; 
+            background-size: cover; z-index: 60; 
+        }
+        .next-label { font-size: 10px; position: absolute; top: -15px; width: 100%; text-align: center; text-shadow: 1px 1px black; }
+
+        .bottom-panel { position: absolute; bottom: 0; width: 100%; height: 130px; background: #1a1a1a; display: flex; align-items: center; justify-content: center; border-top: 4px solid #333; z-index: 50; }
+        .hand { display: flex; gap: 8px; }
+
+        /* CARTA */
+        .card { width: 65px; height: 85px; background: #fff; border-radius: 8px; border: 3px solid #555; position: relative; background-size: cover; background-position: center; transition: 0.1s; cursor: pointer; }
+        .card.selected { border-color: var(--oro); transform: translateY(-15px); box-shadow: 0 0 15px var(--oro); }
+        .cost { position: absolute; top: -8px; left: -8px; background: var(--púrpura); color: white; border-radius: 50%; width: 22px; height: 22px; text-align: center; line-height: 22px; font-weight: bold; border: 1px solid white; font-size: 14px; }
+        .lvl-badge { position: absolute; bottom: -5px; width: 100%; text-align: center; background: rgba(0,0,0,0.8); color: #fff; font-size: 10px; border-radius: 5px; }
+        
+        #elixir-container { position: absolute; bottom: 130px; width: 100%; height: 12px; background: #222; }
+        #elixir-fill { height: 100%; background: #f0f; width: 0%; transition: width 0.1s linear; }
+        #elixir-text { position: absolute; bottom: 145px; width: 100%; text-align: center; font-weight: bold; color: #f0f; font-size: 20px; text-shadow: 2px 2px #000; z-index: 10; pointer-events: none; }
+
+        .btn { padding: 15px 30px; margin: 10px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 18px; color: #000; background: var(--oro); box-shadow: 0 4px #b8860b; }
+        .btn:active { transform: translateY(2px); box-shadow: 0 2px #b8860b; }
+        
+        /* MULTIJUGADOR */
+        .id-display { font-size: 14px; background: #333; padding: 10px; border-radius: 5px; user-select: text; margin: 10px; border: 1px dashed #777; width: 80%; overflow: hidden; text-overflow: ellipsis; }
+        .friend-list { width: 85%; max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.3); margin-top: 10px; border-radius: 10px; text-align: left; }
+        .friend-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #555; align-items: center; font-size: 12px; }
+        input[type="text"] { padding: 10px; border-radius: 5px; border: none; font-size: 16px; text-align: center; width: 70%; }
+
+        /* ANIMACION COFRE */
+        #chest-img { width: 200px; height: 200px; transition: transform 0.1s; }
+        .chest-idle { animation: float 3s ease-in-out infinite; }
+        .chest-shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both infinite; filter: brightness(1.2); }
+        .chest-open { transform: scale(1.2); filter: drop-shadow(0 0 20px gold); }
+        
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes shake { 
+            10%, 90% { transform: translate3d(-2px, 0, 0) rotate(-2deg); } 
+            20%, 80% { transform: translate3d(3px, 0, 0) rotate(2deg); } 
+            30%, 50%, 70% { transform: translate3d(-5px, 0, 0) rotate(-5deg); } 
+            40%, 60% { transform: translate3d(5px, 0, 0) rotate(5deg); } 
+        }
+
+        #reward-display { font-size: 24px; color: var(--oro); margin-top: 20px; opacity: 0; transition: opacity 0.5s; transform: scale(0); }
+        .show-reward { opacity: 1 !important; transform: scale(1) !important; }
+
+        /* EMOTICONS */
+        #emoticon-panel { position: absolute; bottom: 140px; left: 10px; display: flex; gap: 10px; z-index: 60; }
+        .emoticon-btn { font-size: 24px; cursor: pointer; }
+
+        /* X2 ELIXIR ANIMATION */
+        #x2-elixir { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 50px; color: #f0f; opacity: 0; z-index: 70; }
+        #x2-elixir.show { animation: drop-fade 3s forwards; }
+        @keyframes drop-fade {
+            0% { opacity: 0; transform: translate(-50%, -100px); }
+            20% { opacity: 1; transform: translate(-50%, -50%); }
+            80% { opacity: 1; transform: translate(-50%, -50%); }
+            100% { opacity: 0; transform: translate(-50%, 50px); }
+        }
+
+        /* TOWER DESTRUCTION ANIMATION */
+        .tower-destroyed { animation: tower-fall 1s forwards; }
+        @keyframes tower-fall {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(100px); opacity: 0; }
+        }
+        .shake-screen { animation: screen-shake 1s; }
+        @keyframes screen-shake {
+            0%, 100% { transform: translate(0, 0); }
+            10%, 30%, 50%, 70%, 90% { transform: translate(-5px, 0); }
+            20%, 40%, 60%, 80% { transform: translate(5px, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="recursos-header">
+        <div class="res-item"><span style="color:yellow">💰</span> <span id="gold-ui">0</span></div>
+        <div class="res-item"><span style="color:#2ecc71">💎</span> <span id="gems-ui">0</span></div>
+    </div>
+
+    <div id="menu-inicio">
+        <h1 style="font-size: 40px; color: var(--oro); -webkit-text-stroke: 1.5px black; margin-bottom:10px;">CLASH BATTLE<br><span style="font-size:20px; color:white">SLOW VERSION</span></h1>
+        <div style="font-size: 24px; color: var(--oro); text-shadow: 2px 2px #000; margin-bottom: 20px;">🏆 Copas: <span id="val-copas">0</span></div>
+        <button class="btn" onclick="iniciarModo('ia')">⚔️ VS IA</button>
+        <button class="btn" style="background:#3498db" onclick="abrirMultiplayer()">🌍 MULTIJUGADOR</button>
+        <button class="btn" style="background:#9b59b6" onclick="abrirDeck()">🃏 CARTAS (NIVEL)</button>
+        <button class="btn" style="background:#e67e22" onclick="abrirAjustes()">⚙️ AJUSTES</button>
+    </div>
+
+    <div id="menu-deck">
+        <h2>MEJORAR CARTAS</h2>
+        <p style="font-size:12px; color:#aaa; margin-top:-10px;">Nivel Máx: 16 (+10% stats/nivel)</p>
+        <div class="deck-grid" id="deck-grid"></div>
+        <button class="btn" style="background:gray" onclick="cerrarDeck()">VOLVER</button>
+    </div>
+
+    <div id="menu-multiplayer">
+        <h2>1 vs 1 ONLINE</h2>
+        <p style="margin:5px 0; color:#aaa">Tu ID:</p>
+        <div class="id-display" id="my-peer-id" onclick="copiarID()">Generando...</div>
+        
+        <div style="width:100%; display:flex; justify-content:center; align-items:center; gap:5px; margin-top:15px;">
+            <input type="text" id="friend-id-input" placeholder="ID Amigo">
+            <button class="btn" style="margin:0; padding:10px;" onclick="guardarAmigo()"><i class="fas fa-save"></i></button>
+        </div>
+        <button class="btn" onclick="conectarAmigo()">⚔️ RETAR</button>
+        
+        <h3>AMIGOS GUARDADOS</h3>
+        <div id="lista-amigos" class="friend-list"></div>
+        
+        <button class="btn" style="background:gray; margin-top:20px" onclick="volverAlMenu()">VOLVER</button>
+        <div id="status-conn" style="color:yellow; margin-top:10px; min-height:20px;"></div>
+    </div>
+
+    <div id="modal-reto">
+        <h1 style="color:var(--oro)">⚠️ ¡TE HAN RETADO! ⚠️</h1>
+        <div style="display:flex; gap:20px;">
+            <button class="btn" style="background:#2ecc71" onclick="responderReto(true)">ACEPTAR ✅</button>
+            <button class="btn" style="background:#e74c3c" onclick="responderReto(false)">RECHAZAR ❌</button>
+        </div>
+    </div>
+
+    <div id="pantalla-cofre">
+        <h2 style="color:white; text-shadow:2px 2px black;">¡ABRIENDO COFRE!</h2>
+        <img id="chest-img" src="https://i.postimg.cc/WzmdHhPL/IMG-20260105-124650.png" class="chest-idle" style="object-fit:cover; object-position: 0 0; width:150px; height:150px;">
+        <div id="reward-display"></div>
+        <button class="btn" id="btn-claim" style="display:none" onclick="cerrarCofre()">RECLAMAR</button>
+    </div>
+
+    <div id="pantalla-final">
+        <h1 id="resultado-txt" style="font-size: 50px;"></h1>
+        <div id="cambio-copas" style="font-size: 35px; color: var(--oro); margin: 20px;"></div>
+        <button class="btn" id="btn-abrir-cofre" onclick="animarCofre()">🎁 ABRIR COFRE</button>
+        <button class="btn" style="background:gray" onclick="volverAlMenu()">MENÚ</button>
+    </div>
+
+    <div id="panel-ajustes">
+        <h2>AJUSTES</h2>
+        <button class="btn" onclick="toggleMusic()">🎵 Música de Fondo</button>
+        <div style="margin:10px;">
+            <label>Volumen:</label>
+            <input type="range" id="volume-slider" min="0" max="1" step="0.1" value="1" onchange="setVolume(this.value)">
+        </div>
+        <button class="btn" style="background:gray" onclick="cerrarAjustes()">VOLVER</button>
+    </div>
+
+    <div id="game-ui">
+        <div id="top-ui">
+            <div id="next-card-container"><div class="next-label">SIG.</div></div>
+            <div id="timer">3:00</div>
+        </div>
+        <canvas id="arena"></canvas>
+        <div id="elixir-text">💧 5</div>
+        <div id="elixir-container"><div id="elixir-fill"></div></div>
+        <div class="bottom-panel"><div id="hand" class="hand"></div></div>
+        <div id="emoticon-panel" style="display:none;">
+            <span class="emoticon-btn" onclick="sendEmoticon('😂')">😂</span>
+            <span class="emoticon-btn" onclick="sendEmoticon('😡')">😡</span>
+            <span class="emoticon-btn" onclick="sendEmoticon('👍')">👍</span>
+        </div>
+        <div id="x2-elixir">x2 Elixir!</div>
+        <div id="opponent-emoticon" style="position:absolute; top:100px; left:50%; transform:translateX(-50%); font-size:50px; opacity:0; transition:opacity 1s;"></div>
+    </div>
+
+    <audio id="bg-music1" loop>
+        <source src="https://soundimage.org/wp-content/uploads/2023/12/The-Voyage-Begins.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="bg-music2" loop>
+        <source src="https://soundimage.org/wp-content/uploads/2021/08/Ancient-Crusades.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="bg-music3" loop>
+        <source src="https://soundimage.org/wp-content/uploads/2020/06/Preparing-for-Battle.mp3" type="audio/mpeg">
+    </audio>
+
+<script>
+    const canvas = document.getElementById('arena');
+    const ctx = canvas.getContext('2d');
+    const musics = [document.getElementById('bg-music1'), document.getElementById('bg-music2'), document.getElementById('bg-music3')];
+    let currentMusicIndex = 0;
+    let musicPlaying = false;
+    let showedX2 = false;
+
+    // --- DATOS Y GUARDADO (VELOCIDADES REDUCIDAS UN ~60%) ---
+    const BASE_STATS = {
+        'MK': { name: 'Mega K.', size: 85, hp: 4000, dmg: 350, range: 20, speed: 0.025, cost: 7, isArea: true, icon: 'https://i.postimg.cc/mrycssKJ/1000151630.png', battleImg: 'https://i.postimg.cc/SKHgwHYt/1000151666.png' },
+        'PEKKA': { name: 'P.E.K.K.A', size: 70, hp: 3500, dmg: 1200, range: 25, speed: 0.02, cost: 7, icon: 'https://i.postimg.cc/jqczfGqm/1000151673.png', battleImg: 'https://i.postimg.cc/BbpcQzt8/1000151671.png' },
+        'M': { name: 'Mosquetera', size: 38, hp: 700, dmg: 190, range: 70, speed: 0.035, cost: 4, icon: 'https://i.postimg.cc/44jhpsRZ/1000151671.png', battleImg: 'https://i.postimg.cc/wxnsDg8W/1000151675.png' },
+        'SK': { name: 'Esqueletos', size: 22, hp: 80, dmg: 30, range: 20, speed: 0.05, cost: 1, icon: 'https://i.postimg.cc/sXv4Dm7X/file-00000000b7a871f599a9a7675df0a166.png', battleImg: 'https://i.postimg.cc/gj24RpCK/1000151688-(1).png' },
+        'FB': { name: 'Bola Fuego', isSpell: true, dmg: 700, radius: 75, cost: 4, icon: 'https://i.postimg.cc/DZ9y4f4V/1000151681.png' }, 
+        'ARROWS': { name: 'Flechas', isSpell: true, dmg: 350, radius: 95, cost: 3, icon: 'https://i.postimg.cc/fTJ7cBrg/Arrows-Card.webp' }, 
+        'IW': { name: 'Mago Hielo', size: 40, hp: 650, dmg: 90, range: 65, speed: 0.035, cost: 3, icon: 'https://i.postimg.cc/xjLRG8Hj/1000151671.png', battleImg: 'https://i.postimg.cc/tTZrGzs0/file-000000007fa471f5bc1374b3fa3192df-(1).png', slow: true },
+        'FW': { name: 'Mago Fuego', size: 40, hp: 700, dmg: 165, range: 65, speed: 0.035, cost: 5, isArea: true, icon: 'https://i.postimg.cc/fLmxvq3Z/1000151671.png', battleImg: 'https://i.postimg.cc/7ZZnyNRn/file-000000000cd0720e8ab7c55dea29a5af.png' },
+        'GOB': { name: 'Goblins', size: 22, hp: 90, dmg: 32, range: 20, speed: 0.05, cost: 2, icon: 'https://i.postimg.cc/XNT6v4yJ/IMG-20260105-144648.png', battleImg: 'https://i.postimg.cc/dV41zbkj/file-00000000b170720e8faec67a48f92eb7.png' }
+    };
+
+    let gold = parseInt(localStorage.getItem('cb_gold')) || 1000; 
+    let gems = parseInt(localStorage.getItem('cb_gems')) || 100;
+    let copas = parseInt(localStorage.getItem('copas_usuario')) || 0;
+    let cardLevels = JSON.parse(localStorage.getItem('cb_levels')) || {};
+    let savedFriends = JSON.parse(localStorage.getItem('cb_friends')) || [];
+
+    // Preload Images
+    const imgs = {};
+    for(let k in BASE_STATS) { if(BASE_STATS[k].battleImg) { let i=new Image(); i.src=BASE_STATS[k].battleImg; BASE_STATS[k].imgObj=i; } }
+    imgs.reyR=new Image(); imgs.reyR.src='https://i.postimg.cc/Yq1B8fZt/file-00000000937c720eb3d4edacdbef8307.png';
+    imgs.prinR=new Image(); imgs.prinR.src='https://i.postimg.cc/htsWR4KM/descarga-(28).jpg';
+    imgs.reyA=new Image(); imgs.reyA.src='https://i.postimg.cc/tgg0q0Tj/file-000000009f0c71f5893a3a99f501c233.png';
+    imgs.prinA=new Image(); imgs.prinA.src='https://i.postimg.cc/TPNzhkL9/file-000000003958720eb71feb94f7c8b5e9.png';
+
+    function updateResourcesUI() {
+        document.getElementById('gold-ui').innerText = gold;
+        document.getElementById('gems-ui').innerText = gems;
+        document.getElementById('val-copas').innerText = copas;
+    }
+    updateResourcesUI();
+
+    // --- SISTEMA DE NIVELES ---
+    function getCardStats(key, team) {
+        let base = BASE_STATS[key];
+        let lvl = cardLevels[key] || 1; 
+        let multiplier = Math.pow(1.10, lvl - 1); 
+        
+        return {
+            ...base,
+            hp: base.hp ? Math.floor(base.hp * multiplier) : 0,
+            dmg: base.dmg ? Math.floor(base.dmg * multiplier) : 0,
+            lvl: lvl
+        };
+    }
+
+    function abrirDeck() {
+        document.getElementById('menu-inicio').style.display = 'none';
+        document.getElementById('menu-deck').style.display = 'flex';
+        renderDeck();
+    }
+    function cerrarDeck() {
+        document.getElementById('menu-deck').style.display = 'none';
+        document.getElementById('menu-inicio').style.display = 'flex';
+    }
+    function renderDeck() {
+        const grid = document.getElementById('deck-grid');
+        grid.innerHTML = '';
+        Object.keys(BASE_STATS).forEach(k => {
+            let lvl = cardLevels[k] || 1;
+            let costUpgrade = lvl * 100;
+            let isMax = lvl >= 16;
+            let stats = getCardStats(k, 0);
+            
+            let div = document.createElement('div');
+            div.className = 'deck-item';
+            div.innerHTML = `
+                <div class="card" style="background-image: url(${BASE_STATS[k].icon})">
+                    <div class="cost">${BASE_STATS[k].cost}</div>
+                    <div class="lvl-badge">Nv. ${lvl}</div>
+                </div>
+                <div style="font-size:10px; margin-top:5px;">${BASE_STATS[k].name}</div>
+                ${!isMax ? `<button class="upgrade-btn" onclick="upgradeCard('${k}', ${costUpgrade})">Mejorar ${costUpgrade}💰</button>` : '<span style="color:gold; font-size:10px;">MAX</span>'}
+            `;
+            grid.appendChild(div);
+        });
+    }
+    window.upgradeCard = function(key, cost) {
+        if(gold >= cost) {
+            gold -= cost;
+            cardLevels[key] = (cardLevels[key] || 1) + 1;
+            localStorage.setItem('cb_gold', gold);
+            localStorage.setItem('cb_levels', JSON.stringify(cardLevels));
+            updateResourcesUI();
+            renderDeck();
+            alert(`¡${BASE_STATS[key].name} subió a Nivel ${cardLevels[key]}!`);
+        } else {
+            alert("No tienes suficiente oro.");
+        }
+    }
+
+    // --- AJUSTES ---
+    function abrirAjustes() {
+        document.getElementById('menu-inicio').style.display = 'none';
+        document.getElementById('panel-ajustes').style.display = 'flex';
+    }
+    function cerrarAjustes() {
+        document.getElementById('panel-ajustes').style.display = 'none';
+        document.getElementById('menu-inicio').style.display = 'flex';
+    }
+    function toggleMusic() {
+        if(musicPlaying) {
+            musics[currentMusicIndex].pause();
+            musicPlaying = false;
+        } else {
+            musics[currentMusicIndex].play();
+            musicPlaying = true;
+        }
+    }
+    function setVolume(value) {
+        musics.forEach(m => m.volume = value);
+    }
+    function nextMusic() {
+        if(musicPlaying) musics[currentMusicIndex].pause();
+        currentMusicIndex = (currentMusicIndex + 1) % musics.length;
+        if(musicPlaying) musics[currentMusicIndex].play();
+    }
+    musics.forEach(m => m.addEventListener('ended', nextMusic));
+
+    // --- MULTIJUGADOR ---
+    let peer = null, conn = null, myId = null, isMultiplayer = false;
+    
+    function initPeer() {
+        if(peer) return;
+        document.getElementById('my-peer-id').innerText = "Generando...";
+        peer = new Peer(); 
+        peer.on('open', (id) => { myId = id; document.getElementById('my-peer-id').innerText = id; });
+        peer.on('connection', (c) => { 
+            conn = c; 
+            setupConnEvents(); 
+        });
+    }
+
+    function setupConnEvents() {
+        conn.on('data', (d) => {
+            if(d.type === 'RETO') document.getElementById('modal-reto').style.display = 'flex';
+            if(d.type === 'RESPUESTA' && d.ok) { setTimeout(()=>iniciarModo('multi'), 500); }
+            if(d.type === 'RESPUESTA' && !d.ok) { alert("Rechazado"); conn.close(); }
+            if(d.type === 'SPAWN') spawnTroop(d.card, canvas.width - d.x, canvas.height - d.y, 1);
+            if(d.type === 'SPELL') applySpell(canvas.width - d.x, canvas.height - d.y, 1, d.card);
+            if(d.type === 'EMOTICON') showOpponentEmoticon(d.emoji);
+        });
+        conn.on('close', () => { if(running) finalizarPartida(); });
+    }
+
+    function conectarAmigo(idParam) {
+        let fid = idParam || document.getElementById('friend-id-input').value.trim();
+        if(!fid || fid === myId) return alert("ID inválida");
+        
+        conn = peer.connect(fid);
+        conn.on('open', () => {
+            conn.send({type: 'RETO'});
+            document.getElementById('status-conn').innerText = "Enviando reto a " + fid + "...";
+            setupConnEvents();
+        });
+    }
+
+    function responderReto(ok) {
+        document.getElementById('modal-reto').style.display = 'none';
+        conn.send({type: 'RESPUESTA', ok: ok});
+        if(ok) iniciarModo('multi'); else conn.close();
+    }
+
+    function guardarAmigo() {
+        let fid = document.getElementById('friend-id-input').value.trim();
+        if(fid && !savedFriends.includes(fid)) {
+            savedFriends.push(fid); 
+            localStorage.setItem('cb_friends', JSON.stringify(savedFriends));
+            renderFriends();
+        }
+    }
+
+    function renderFriends() {
+        const l = document.getElementById('lista-amigos'); l.innerHTML = '';
+        savedFriends.forEach(f => {
+            l.innerHTML += `
+                <div class="friend-item">
+                    <span>${f.substr(0,10)}...</span>
+                    <div><button class="btn" style="padding:5px;font-size:10px" onclick="conectarAmigo('${f}')">Retar</button></div>
+                </div>`;
+        });
+    }
+
+    function copiarID() { navigator.clipboard.writeText(myId); alert("ID Copiada"); }
+    function abrirMultiplayer() { 
+        document.getElementById('menu-inicio').style.display='none'; 
+        document.getElementById('menu-multiplayer').style.display='flex'; 
+        initPeer(); 
+        renderFriends(); 
+    }
+
+    function sendEmoticon(emoji) {
+        if(isMultiplayer && conn) conn.send({type: 'EMOTICON', emoji: emoji});
+        showOpponentEmoticon(emoji); // Show for self too?
+    }
+
+    function showOpponentEmoticon(emoji) {
+        const em = document.getElementById('opponent-emoticon');
+        em.innerText = emoji;
+        em.style.opacity = 1;
+        setTimeout(() => em.style.opacity = 0, 2000);
+    }
+
+    // --- LÓGICA DE JUEGO ---
+    let elixir = 5, aiElixir = 5, running = false, timeLeft = 180;
+    let entities = [], towers = [], projectiles = [], spellEffects = [];
+    const fullDeck = Object.keys(BASE_STATS);
+    let battleQueue = [], hand = [], nextCard = '', seleccionado = null;
+
+    function iniciarModo(m) {
+        isMultiplayer = (m === 'multi');
+        running = true; timeLeft = 180; entities = []; projectiles = []; spellEffects = [];
+        elixir = 5; aiElixir = 5; 
+        showedX2 = false;
+        
+        document.getElementById('menu-inicio').style.display = 'none';
+        document.getElementById('menu-multiplayer').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'block';
+        document.getElementById('emoticon-panel').style.display = isMultiplayer ? 'flex' : 'none';
+        
+        canvas.width = window.innerWidth; 
+        canvas.height = window.innerHeight - 130;
+        
+        let shuffled = [...fullDeck].sort(() => Math.random() - 0.5);
+        hand = shuffled.slice(0, 4);
+        battleQueue = shuffled.slice(4); 
+        nextCard = battleQueue[0];
+        renderHand();
+
+        const tHP = 4000; 
+        towers = [
+            { x: canvas.width/2, y: canvas.height-80, hp: tHP*1.5, max: tHP*1.5, team: 0, type: 'king', img: imgs.reyA, s: 70, range: 70, last: 0, destroyed: false, fallY: 0 },
+            { x: 90, y: canvas.height-160, hp: tHP, max: tHP, team: 0, type: 'prin', img: imgs.prinA, s: 60, range: 70, last: 0, destroyed: false, fallY: 0 },
+            { x: canvas.width-90, y: canvas.height-160, hp: tHP, max: tHP, team: 0, type: 'prin', img: imgs.prinA, s: 60, range: 70, last: 0, destroyed: false, fallY: 0 },
+            { x: canvas.width/2, y: 80, hp: tHP*1.5, max: tHP*1.5, team: 1, type: 'king', img: imgs.reyR, s: 70, range: 70, last: 0, destroyed: false, fallY: 0 },
+            { x: 90, y: 160, hp: tHP, max: tHP, team: 1, type: 'prin', img: imgs.prinR, s: 60, range: 70, last: 0, destroyed: false, fallY: 0 },
+            { x: canvas.width-90, y: 160, hp: tHP, max: tHP, team: 1, type: 'prin', img: imgs.prinR, s: 60, range: 70, last: 0, destroyed: false, fallY: 0 }
+        ];
+
+        gameLoop();
+        setInterval(() => {
+            if(!running) return;
+            timeLeft--;
+            let m = Math.floor(timeLeft/60), s = timeLeft%60;
+            document.getElementById('timer').innerText = `${m}:${s<10?'0':''}${s}`;
+            if(timeLeft<=0) finalizarPartida();
+
+            // IA mejorada (solo si no es multiplayer)
+            if(!isMultiplayer && running) {
+                if(Math.random() < 0.8) { // Mayor probabilidad de actuar
+                    let c = fullDeck[Math.floor(Math.random()*fullDeck.length)];
+                    let s = getCardStats(c, 1);
+                    if(aiElixir >= s.cost) {
+                        aiElixir -= s.cost;
+                        if(s.isSpell) {
+                            // Apuntar a un objetivo del jugador
+                            let playerTargets = [...entities.filter(e => e.team === 0), ...towers.filter(t => t.team === 0 && t.hp > 0)];
+                            if(playerTargets.length > 0) {
+                                let target = playerTargets[Math.floor(Math.random() * playerTargets.length)];
+                                applySpell(target.x + (Math.random() - 0.5) * 50, target.y + (Math.random() - 0.5) * 50, 1, c);
+                            } else {
+                                applySpell(canvas.width / 2, canvas.height - 200, 1, c); // Posición predeterminada
+                            }
+                        } else {
+                            // Invocar tropa en posición aleatoria en la parte superior
+                            spawnTroop(c, 50 + Math.random() * (canvas.width - 100), 100, 1);
+                        }
+                    }
+                }
+            }
+            if(timeLeft <= 60 && !showedX2) {
+                document.getElementById('x2-elixir').classList.add('show');
+                showedX2 = true;
+            }
+        }, 1000);
+    }
+
+    function spawnTroop(key, x, y, team) {
+        let s = getCardStats(key, team);
+        if(key === 'SK') {
+            for(let i=0; i<3; i++) entities.push({...s, x: x+(i-1)*20, y: y+(i===1?-15:0), team, type: key, maxHp: s.hp, last: 0, slowTimer: 0});
+        } else if(key === 'GOB') {
+            for(let i=0; i<3; i++) entities.push({...s, x: x+(i-1)*20, y: y+(i===1?-15:0), team, type: key, maxHp: s.hp, last: 0, slowTimer: 0});
+        } else {
+            entities.push({...s, x, y, team, type: key, maxHp: s.hp, last: 0, slowTimer: 0});
+        }
+    }
+
+    function applySpell(x, y, team, type) {
+        let s = getCardStats(type, team);
+        spellEffects.push({ type: type === 'ARROWS' ? 'arrows' : 'explosion', x, y, r: 0, maxR: s.radius, color: 'orange', arrows: [] });
+        [...entities, ...towers].forEach(en => {
+            if(en.team !== team && Math.hypot(en.x-x, en.y-y) < s.radius && en.hp > 0) {
+                en.hp -= s.dmg;
+                if(en.hp <= 0) {
+                    if(en.type === 'prin' || en.type === 'king') {
+                        en.destroyed = true;
+                        triggerShake();
+                    }
+                    if(en.type === 'king') endGame(team);
+                }
+            }
+        });
+    }
+
+    function triggerShake() {
+        canvas.classList.add('shake-screen');
+        setTimeout(() => canvas.classList.remove('shake-screen'), 1000);
+    }
+
+    function gameLoop() {
+        if(!running) return;
+        let rate = 0.006 * (timeLeft < 60 ? 2 : 1);
+        elixir = Math.min(10, elixir + rate);
+        aiElixir = Math.min(10, aiElixir + rate);
+
+        document.getElementById('elixir-fill').style.width = (elixir*10) + "%";
+        document.getElementById('elixir-text').innerText = `💧 ${Math.floor(elixir)}`;
+
+        // Torres disparan (Lógica mantenida, visual eliminada)
+        towers.forEach(t => {
+            if(t.hp <= 0 || t.destroyed) return;
+            let target = entities.find(e => e.team !== t.team && Math.hypot(e.x-t.x, e.y-t.y) < t.range);
+            if(target && Date.now() - t.last > 800) {
+                projectiles.push({ x: t.x, y: t.y, target, dmg: 110, team: t.team, color: 'yellow' });
+                t.last = Date.now();
+            }
+        });
+
+        // Proyectiles
+        for(let i=projectiles.length-1; i>=0; i--) {
+            let p = projectiles[i];
+            if(!p.target || p.target.hp <= 0) { projectiles.splice(i,1); continue; }
+            let dx = p.target.x-p.x, dy = p.target.y-p.y, d = Math.hypot(dx,dy);
+            if(d < 10) {
+                p.target.hp -= p.dmg;
+                if(p.slow) {
+                    p.target.slowTimer = 3000;
+                    spellEffects.push({type: 'aura', x: p.target.x, y: p.target.y, r:0, maxR: 20, color: 'lightblue'});
+                }
+                if(p.target.hp <= 0) {
+                    if(p.target.type === 'prin' || p.target.type === 'king') {
+                        p.target.destroyed = true;
+                        triggerShake();
+                    }
+                    if(p.target.type === 'king') endGame(p.team);
+                }
+                projectiles.splice(i,1);
+            } else {
+                p.x += (dx/d)*9; p.y += (dy/d)*9;
+            }
+        }
+
+        // Entidades (Movimiento más lento)
+        entities.forEach(en => {
+            if(en.slowTimer > 0) en.slowTimer--;
+            let target = null, minDist = 9999;
+            [...towers, ...entities].forEach(obj => {
+                if(obj.team !== en.team && obj.hp > 0) {
+                    let d = Math.hypot(obj.x-en.x, obj.y-en.y);
+                    if(d < minDist) { minDist = d; target = obj; }
+                }
+            });
+
+            if(target) {
+                if(minDist <= en.range) {
+                    if(Date.now() - en.last > 1000) {
+                        if(en.type === 'IW') {
+                            projectiles.push({ x: en.x, y: en.y, target, dmg: en.dmg, slow: true, color: 'lightblue' });
+                        } else if(en.isArea) {
+                            spellEffects.push({type:'explosion', x: target.x, y: target.y, r:0, maxR: 40, color:'orange'});
+                            [...entities, ...towers].forEach(e2 => { if(e2.team!==en.team && Math.hypot(e2.x-target.x, e2.y-target.y)<40) e2.hp-=en.dmg; });
+                        } else {
+                            target.hp -= en.dmg;
+                        }
+                        if(target.hp <= 0) {
+                            if(target.type === 'prin' || target.type === 'king') {
+                                target.destroyed = true;
+                                triggerShake();
+                            }
+                            if(target.type === 'king') endGame(en.team);
+                        }
+                        en.last = Date.now();
+                    }
+                } else {
+                    let spd = en.speed * (en.slowTimer > 0 ? 0.5 : 1);
+                    let angle = Math.atan2(target.y-en.y, target.x-en.x);
+                    
+                    // Puente
+                    let riverY = canvas.height/2;
+                    let cross = (en.team===0 && en.y>riverY && target.y<riverY) || (en.team===1 && en.y<riverY && target.y>riverY);
+                    if(cross) {
+                        let bX = Math.abs(en.x-90)<Math.abs(en.x-(canvas.width-90)) ? 90 : canvas.width-90;
+                        if(Math.abs(en.x-bX)>10) angle = Math.atan2(riverY-en.y, bX-en.x);
+                    }
+                    en.x += Math.cos(angle)*spd*10; en.y += Math.sin(angle)*spd*10;
+                }
+            }
+        });
+        entities = entities.filter(e => e.hp > 0);
+
+        drawArena();
+        requestAnimationFrame(gameLoop);
+    }
+
+    // --- RENDERIZADO ---
+    function drawArena() {
+        ctx.clearRect(0,0,canvas.width, canvas.height);
+        
+        ctx.fillStyle = "#3498db"; ctx.fillRect(0, canvas.height/2-25, canvas.width, 50);
+        ctx.fillStyle = "#6d4c41"; 
+        ctx.fillRect(70, canvas.height/2-30, 40, 60); ctx.fillRect(canvas.width-110, canvas.height/2-30, 40, 60);
+
+        towers.forEach(t => {
+            if(t.hp>0 && !t.destroyed) {
+                ctx.drawImage(t.img, t.x-t.s/2, t.y-t.s/2 + t.fallY, t.s, t.s);
+                ctx.fillStyle="black"; ctx.fillRect(t.x-25, t.y-t.s/2-10 + t.fallY, 50, 6);
+                ctx.fillStyle= t.team===0?"#33ff00":"red"; ctx.fillRect(t.x-25, t.y-t.s/2-10 + t.fallY, (t.hp/t.max)*50, 6);
+            } else if(t.destroyed) {
+                t.fallY += 5; // Fall down
+                if(t.fallY < 100) {
+                    ctx.drawImage(t.img, t.x-t.s/2, t.y-t.s/2 + t.fallY, t.s, t.s);
+                }
+            }
+        });
+
+        entities.forEach(en => {
+            let img = BASE_STATS[en.type].imgObj;
+            if(img) ctx.drawImage(img, en.x-en.size/2, en.y-en.size/2, en.size, en.size);
+            ctx.fillStyle= en.team===0?"#33ff00":"red"; 
+            ctx.fillRect(en.x-15, en.y-en.size/2-8, (en.hp/en.maxHp)*30, 4);
+            ctx.fillStyle="white"; ctx.font="10px Arial"; ctx.fillText("Nv."+en.lvl, en.x-15, en.y-en.size/2-10);
+            if(en.slowTimer > 0) {
+                ctx.beginPath(); ctx.arc(en.x, en.y, 15, 0, Math.PI*2); ctx.fillStyle = "rgba(173,216,230,0.5)"; ctx.fill();
+            }
+        });
+
+        projectiles.forEach(p => {
+            ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2); ctx.fillStyle = p.color || 'yellow'; ctx.fill();
+        });
+
+        spellEffects.forEach((s, i) => {
+            if(s.type === 'explosion'){
+                ctx.strokeStyle = s.color; ctx.lineWidth = 3; 
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.stroke();
+                s.r += 4; if(s.r > s.maxR) spellEffects.splice(i,1);
+            } else if(s.type === 'arrows'){
+                if(s.arrows.length === 0){
+                    for(let j=0; j<30; j++){
+                        let ang = Math.random()*Math.PI*2;
+                        let dist = Math.random()*s.maxR;
+                        let tx = s.x + Math.cos(ang)*dist;
+                        let ty = s.y + Math.sin(ang)*dist;
+                        s.arrows.push({x: tx, y: s.y - 200 - Math.random()*100, tx: tx, ty: ty, speed: 5 + Math.random()*5});
+                    }
+                }
+                s.arrows.forEach(a => {
+                    if(a.y < a.ty){
+                        a.y += a.speed;
+                        ctx.beginPath();
+                        ctx.moveTo(a.x, a.y);
+                        ctx.lineTo(a.x, a.y + 20);
+                        ctx.strokeStyle = 'gray';
+                        ctx.lineWidth = 2;
+                        ctx.stroke();
+                    }
+                });
+                let allLanded = s.arrows.every(a => a.y >= a.ty);
+                if(allLanded) { spellEffects.splice(i,1); }
+            } else if(s.type === 'aura'){
+                ctx.strokeStyle = s.color; ctx.lineWidth = 3; 
+                ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.stroke();
+                s.r += 2; if(s.r > s.maxR) spellEffects.splice(i,1);
+            }
+        });
+
+        if(isDragging && seleccionado) {
+            let s = BASE_STATS[seleccionado];
+            ctx.globalAlpha = 0.6;
+            if(s.isSpell) {
+                ctx.beginPath(); ctx.arc(dragX, dragY, s.radius, 0, Math.PI*2); ctx.fillStyle="rgba(255,255,255,0.4)"; ctx.fill();
+            } else {
+                if(s.imgObj) ctx.drawImage(s.imgObj, dragX-s.size/2, dragY-s.size/2, s.size, s.size);
+            }
+            ctx.globalAlpha = 1.0;
+        }
+    }
+
+    // --- CONTROLES TÁCTILES ---
+    let isDragging = false, dragX = 0, dragY = 0;
+    canvas.addEventListener('touchstart', e => { 
+        if(seleccionado) { isDragging = true; updateDrag(e); } 
+    });
+    canvas.addEventListener('touchmove', e => { 
+        e.preventDefault(); 
+        if(isDragging) updateDrag(e); 
+    });
+    canvas.addEventListener('touchend', () => {
+        if(!isDragging) return; isDragging = false;
+        let s = BASE_STATS[seleccionado];
+        
+        if(!s.isSpell && dragY < canvas.height/2) { 
+            seleccionado = null; renderHand(); return; 
+        }
+        
+        if(s.isSpell) applySpell(dragX, dragY, 0, seleccionado);
+        else spawnTroop(seleccionado, dragX, dragY, 0);
+
+        if(isMultiplayer && conn) conn.send({ type: s.isSpell?'SPELL':'SPAWN', card:seleccionado, x:dragX, y:dragY });
+
+        elixir -= s.cost;
+        cycleCard();
+    });
+    function updateDrag(e) { const r = canvas.getBoundingClientRect(); dragX = e.touches[0].clientX - r.left; dragY = e.touches[0].clientY - r.top; }
+
+    function cycleCard() {
+        let idx = hand.indexOf(seleccionado);
+        battleQueue.push(seleccionado);
+        hand[idx] = battleQueue.shift();
+        nextCard = battleQueue[0];
+        seleccionado = null; renderHand();
+    }
+    function renderHand() {
+        const h = document.getElementById('hand'); h.innerHTML = '';
+        hand.forEach(k => {
+            let stats = getCardStats(k, 0); 
+            const c = document.createElement('div');
+            c.className = `card ${seleccionado === k ? 'selected' : ''}`;
+            c.style.backgroundImage = `url(${BASE_STATS[k].icon})`;
+            c.innerHTML = `<div class="cost">${stats.cost}</div><div class="lvl-badge">Nv.${stats.lvl}</div>`;
+            if(elixir < stats.cost) c.style.filter = "grayscale(1)";
+            c.onclick = () => { if(elixir >= stats.cost) { seleccionado = k; renderHand(); } };
+            h.appendChild(c);
+        });
+        document.getElementById('next-card-container').style.backgroundImage = `url(${BASE_STATS[nextCard].icon})`;
+    }
+
+    // --- FINALIZAR ---
+    function animarCofre() {
+        document.getElementById('pantalla-final').style.display = 'none';
+        document.getElementById('pantalla-cofre').style.display = 'flex';
+        const img = document.getElementById('chest-img');
+        const rew = document.getElementById('reward-display');
+        const btn = document.getElementById('btn-claim');
+        
+        img.className = 'chest-shake';
+        rew.className = ''; rew.innerHTML = ''; btn.style.display = 'none';
+
+        setTimeout(() => {
+            img.className = 'chest-open';
+            img.src = "https://i.postimg.cc/zDTHBPHp/IMG-20260105-124706.png";
+            let g = Math.floor(Math.random()*200)+50;
+            let ge = Math.floor(Math.random()*10)+2;
+            gold += g; gems += ge;
+            localStorage.setItem('cb_gold', gold); localStorage.setItem('cb_gems', gems);
+            updateResourcesUI();
+            
+            rew.innerHTML = `+${g} 💰<br>+${ge} 💎`;
+            rew.classList.add('show-reward');
+            btn.style.display = 'inline-block';
+        }, 1500);
+    }
+
+    function finalizarPartida() {
+        let t0 = towers.filter(t => t.team === 0 && t.hp > 0).length;
+        let t1 = towers.filter(t => t.team === 1 && t.hp > 0).length;
+        if(t0 > t1) endGame(0);
+        else if(t1 > t0) endGame(1);
+        else {
+            // Desempate: comparar HP de kings
+            let king0 = towers.find(t => t.team === 0 && t.type === 'king').hp;
+            let king1 = towers.find(t => t.team === 1 && t.type === 'king').hp;
+            if(king0 > king1) endGame(0);
+            else if(king1 > king0) endGame(1);
+            else endGame(-1); // Empate real, perhaps no change in copas
+        }
+    }
+    function endGame(winner) {
+        running = false; if(conn) conn.close();
+        let txt = winner===0 ? "¡VICTORIA!" : (winner===1 ? "DERROTA" : "EMPATE");
+        let pts = winner===0 ? 30 : (winner===1 ? -20 : 0);
+        copas = Math.max(0, copas + pts);
+        localStorage.setItem('copas_usuario', copas);
+        document.getElementById('resultado-txt').innerText = txt;
+        document.getElementById('cambio-copas').innerText = (pts>0?'+':'')+pts+" 🏆";
+        document.getElementById('pantalla-final').style.display = 'flex';
+    }
+    function cerrarCofre() { location.reload(); }
+    function volverAlMenu() { location.reload(); }
+</script>
+</body>
+</html>
